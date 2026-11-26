@@ -1,0 +1,61 @@
+# CI: en cada push, GitHub comprueba que el proyecto sigue sano
+name: CI
+
+on:
+  push:
+
+# El workflow solo lee el código; no puede modificar el repositorio
+permissions:
+  contents: read
+
+jobs:
+  # 1. Pruebas unitarias (validación y precios de orders)
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Pruebas unitarias
+        working-directory: tests
+        run: npm run test:unit
+
+  # 2. Frontend: lint y compilación
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - name: Compilar
+        run: npm run build
+        env:
+          VITE_API_URL: /api
+
+  # 3. Cada Dockerfile construye sin errores
+  docker-build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        path:
+          - services/identity
+          - services/catalog
+          - services/orders
+          - services/recommendations
+          - services/yauctions-mock
+          - services/gateway
+          - frontend
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construir imagen de ${{ matrix.path }}
+        run: docker build "${{ matrix.path }}"
