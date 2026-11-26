@@ -1,0 +1,72 @@
+name: compralatino
+
+services:
+  identity:
+    build: ./services/identity
+    env_file: ./services/identity/.env
+    restart: unless-stopped
+
+  catalog:
+    build: ./services/catalog
+    env_file: ./services/catalog/.env
+    environment:
+      YAUCTIONS_API_URL: http://yauctions-mock:3006
+    restart: unless-stopped
+
+  orders:
+    build: ./services/orders
+    env_file: ./services/orders/.env
+    environment:
+      CATALOG_URL: http://catalog:3002
+      YAUCTIONS_API_URL: http://yauctions-mock:3006
+      RECOMMENDATIONS_URL: http://recommendations:3004
+    restart: unless-stopped
+
+  recommendations:
+    build: ./services/recommendations
+    env_file: ./services/recommendations/.env
+    environment:
+      CATALOG_URL: http://catalog:3002
+    restart: unless-stopped
+
+  yauctions-mock:
+    build: ./services/yauctions-mock
+    env_file: ./services/yauctions-mock/.env
+    volumes:
+      - mock-data:/app/data
+    restart: unless-stopped
+
+  gateway:
+    build: ./services/gateway
+    env_file: ./services/gateway/.env
+    environment:
+      IDENTITY_URL: http://identity:3001
+      CATALOG_URL: http://catalog:3002
+      ORDERS_URL: http://orders:3003
+      RECOMMENDATIONS_URL: http://recommendations:3004
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+    depends_on:
+      - identity
+      - catalog
+      - orders
+      - recommendations
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+volumes:
+  mock-data:
+  caddy-data:
+  caddy-config:

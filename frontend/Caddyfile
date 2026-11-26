@@ -1,0 +1,16 @@
+# Configuración de Caddy
+
+{$SITE_ADDRESS::80} {
+	
+	handle_path /api/* {
+		reverse_proxy gateway:3000
+	}
+
+	# Todo lo demás es el frontend. try_files: si la ruta no es un archivo (ej. /productos),
+	# entrega index.html y React Router muestra la página que corresponde
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
