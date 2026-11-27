@@ -4,6 +4,7 @@ import { apiFetch } from '../api/client.js'
 import { useCategories } from '../catalog/useCategories.js'
 import { Breadcrumb } from '../components/Breadcrumb.jsx'
 import { ProductCard } from '../components/ProductCard.jsx'
+import { Pagination } from '../components/Pagination.jsx'
 import './ProductsPage.css'
 
 const SEARCH_DELAY_MS = 300
@@ -15,15 +16,19 @@ const SORT_LABELS = {
   price_desc: 'Precio: mayor a menor'
 }
 const DEFAULT_SORT = 'newest'
+const PAGE_SIZE = 12
 
 export function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const categorySlug = searchParams.get('categoria') ?? ''
   const sort = Object.hasOwn(SORT_LABELS, searchParams.get('orden')) ? searchParams.get('orden') : DEFAULT_SORT
+  const page = Math.max(1, Number.parseInt(searchParams.get('pagina'), 10) || 1)
 
   const { categories } = useCategories()
 
   const [products, setProducts] = useState([])
+  const [total, setTotal] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
@@ -37,11 +42,14 @@ export function ProductsPage() {
     const timer = setTimeout(() => {
       setLoading(true)
       setError('')
-      const params = new URLSearchParams({ q: searchTerm, sort })
+      const params = new URLSearchParams({ q: searchTerm, sort, page, pageSize: PAGE_SIZE })
       if (categorySlug) params.set('category', categorySlug)
       apiFetch(`/products?${params}`)
         .then((data) => {
-          if (!cancelled) setProducts(data)
+          if (cancelled) return
+          setProducts(data.items)
+          setTotal(data.total)
+          setTotalPages(data.totalPages)
         })
         .catch((err) => {
           if (!cancelled) setError(err.message)
@@ -55,13 +63,31 @@ export function ProductsPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [searchTerm, categorySlug, sort])
+  }, [searchTerm, categorySlug, sort, page])
 
-  function updateFilter(name, value, defaultValue = '') {
+    function updateFilter(name, value, defaultValue = '') {
     const next = new URLSearchParams(searchParams)
     if (value === defaultValue) next.delete(name)
     else next.set(name, value)
+    next.delete('pagina')
     setSearchParams(next, { replace: true })
+  }
+
+  function updateSearch(value) {
+    setSearchTerm(value)
+    if (searchParams.has('pagina')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('pagina')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
+  function goToPage(n) {
+    const next = new URLSearchParams(searchParams)
+    if (n === 1) next.delete('pagina')
+    else next.set('pagina', String(n))
+    setSearchParams(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
@@ -86,7 +112,7 @@ export function ProductsPage() {
           aria-label="Buscar productos"
           maxLength={100}
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => updateSearch(e.target.value)}
           className="search-input filters__search"
         />
 
@@ -111,7 +137,7 @@ export function ProductsPage() {
       </div>
 
       <p className="filters__count" aria-live="polite">
-        {!loading && !error && `${products.length} ${products.length === 1 ? 'producto' : 'productos'}`}
+        {!loading && !error && `${total} ${total === 1 ? 'producto' : 'productos'}`}
       </p>
 
       {error && <p className="products-error" role="alert">{error}</p>}
@@ -132,6 +158,7 @@ export function ProductsPage() {
           ))}
         </div>
       )}
+            {!error && <Pagination page={page} totalPages={totalPages} onChange={goToPage} />}
     </section>
   )
 }
