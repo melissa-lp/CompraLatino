@@ -1,0 +1,10 @@
+# Temporizador: ejecuta el servicio de despliegue cada 5 minutos
+[Unit]
+Description=Revisa cada 5 minutos si hay cambios en main
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
